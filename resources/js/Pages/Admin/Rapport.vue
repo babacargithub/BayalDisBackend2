@@ -11,13 +11,20 @@ const formatAmount = (amount) => {
     return new Intl.NumberFormat('fr-FR').format(amount) + ' F';
 };
 
-const grossPlusValueIsPositive = computed(() => props.statistics.gross_plus_value >= 0);
-
-const netPlusValueIsPositive = computed(() => props.statistics.net_plus_value >= 0);
-
-const netPlusValueColor = computed(() => netPlusValueIsPositive.value ? 'success' : 'error');
-
-const netPlusValueIcon = computed(() => netPlusValueIsPositive.value ? 'mdi-trending-up' : 'mdi-trending-down');
+const plusValues = computed(() => [
+    {
+        title: 'Plus-value brute',
+        amount: props.statistics.gross_plus_value,
+        isPositive: props.statistics.gross_plus_value >= 0,
+        formula: `Valeur business (${formatAmount(props.statistics.business_value)}) − Fond de roulement (${formatAmount(props.statistics.fond_de_roulement)}) − Dettes fournisseurs (${formatAmount(props.statistics.total_supplier_debts_amount)}) − Emprunts (${formatAmount(props.statistics.total_borrowings_amount)})`,
+    },
+    {
+        title: 'Plus-value nette',
+        amount: props.statistics.net_plus_value,
+        isPositive: props.statistics.net_plus_value >= 0,
+        formula: `Plus-value brute (${formatAmount(props.statistics.gross_plus_value)}) − Comptes de charges, hors amortissement véhicule (${formatAmount(props.statistics.total_operating_expense_accounts_balance)})`,
+    },
+]);
 </script>
 
 <template>
@@ -197,49 +204,56 @@ const netPlusValueIcon = computed(() => netPlusValueIsPositive.value ? 'mdi-tren
                     </v-col>
                 </v-row>
 
-                <!-- Gross Plus Value vs Fond de Roulement -->
-                <v-card :color="grossPlusValueIsPositive ? 'success' : 'error'" variant="tonal" class="rounded-xl" elevation="2">
-                    <v-card-text class="pa-6">
-                        <div class="text-overline text-grey-darken-1 mb-1">Plus-value brute</div>
-                        <div :class="['text-h4 font-weight-bold', grossPlusValueIsPositive ? 'text-success' : 'text-error']">
-                            {{ grossPlusValueIsPositive ? '+' : '' }}{{ formatAmount(statistics.gross_plus_value) }}
-                        </div>
-                        <div class="text-caption text-grey mt-1">
-                            Valeur business ({{ formatAmount(statistics.business_value) }}) − Fond de roulement ({{ formatAmount(statistics.fond_de_roulement) }}) − Dettes fournisseurs ({{ formatAmount(statistics.total_supplier_debts_amount) }}) − Emprunts ({{ formatAmount(statistics.total_borrowings_amount) }})
-                        </div>
-                    </v-card-text>
-                </v-card>
-
-                <!-- Net Plus Value: gross plus value without the operating expense accounts -->
-                <v-card :color="netPlusValueColor" variant="tonal" class="rounded-xl" elevation="2">
-                    <v-card-text class="pa-6">
-                        <div class="d-flex align-start justify-space-between flex-wrap gap-4">
-                            <div class="flex-grow-1">
-                                <div class="text-overline text-grey-darken-1 mb-1">Plus-value nette</div>
-                                <div :class="['text-h4 font-weight-bold', netPlusValueIsPositive ? 'text-success' : 'text-error']">
-                                    {{ netPlusValueIsPositive ? '+' : '' }}{{ formatAmount(statistics.net_plus_value) }}
+                <!-- Gross and Net Plus Value, side by side in equal halves -->
+                <v-card class="rounded-xl overflow-hidden" elevation="2">
+                    <v-row no-gutters>
+                        <v-col
+                            v-for="(plusValue, plusValueIndex) in plusValues"
+                            :key="plusValue.title"
+                            cols="12"
+                            md="6"
+                            :class="['d-flex', { 'plus-value-divider': plusValueIndex > 0 }]"
+                        >
+                            <v-sheet :color="plusValue.isPositive ? 'green-lighten-5' : 'red-lighten-5'" class="pa-6 flex-grow-1">
+                                <div class="d-flex align-start justify-space-between gap-4">
+                                    <div class="text-overline text-grey-darken-1 mb-1">{{ plusValue.title }}</div>
+                                    <v-icon size="40" :color="plusValue.isPositive ? 'success' : 'error'" class="opacity-40">
+                                        {{ plusValue.isPositive ? 'mdi-trending-up' : 'mdi-trending-down' }}
+                                    </v-icon>
                                 </div>
-                                <div class="text-caption text-grey mt-1">
-                                    Plus-value brute ({{ formatAmount(statistics.gross_plus_value) }}) − Comptes de charges, hors amortissement véhicule ({{ formatAmount(statistics.total_operating_expense_accounts_balance) }})
+                                <div :class="['text-h4 font-weight-bold', plusValue.isPositive ? 'text-success' : 'text-error']">
+                                    {{ plusValue.isPositive ? '+' : '' }}{{ formatAmount(plusValue.amount) }}
                                 </div>
-                            </div>
-                            <v-icon size="56" :color="netPlusValueIsPositive ? 'success' : 'error'" class="opacity-40">
-                                {{ netPlusValueIcon }}
-                            </v-icon>
-                        </div>
+                                <div class="text-caption text-grey-darken-1 mt-2">{{ plusValue.formula }}</div>
+                            </v-sheet>
+                        </v-col>
+                    </v-row>
 
-                        <v-divider class="my-4" />
+                    <v-divider />
 
-                        <div class="d-flex align-center gap-2">
-                            <v-icon size="18" color="grey">mdi-information-outline</v-icon>
-                            <span class="text-caption text-grey-darken-1">
-                                Fond de roulement de référence : {{ formatAmount(statistics.fond_de_roulement) }}
-                            </span>
-                        </div>
-                    </v-card-text>
+                    <div class="d-flex align-center gap-2 px-6 py-3">
+                        <v-icon size="18" color="grey">mdi-information-outline</v-icon>
+                        <span class="text-caption text-grey-darken-1">
+                            Fond de roulement de référence : {{ formatAmount(statistics.fond_de_roulement) }}
+                        </span>
+                    </div>
                 </v-card>
 
             </div>
         </div>
     </AuthenticatedLayout>
 </template>
+
+<style scoped>
+.plus-value-divider {
+    border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+/* Vuetify's md breakpoint: the two halves sit side by side from here on. */
+@media (min-width: 960px) {
+    .plus-value-divider {
+        border-top: 0;
+        border-left: 1px solid rgba(0, 0, 0, 0.12);
+    }
+}
+</style>
