@@ -96,6 +96,30 @@ enum AccountType: string
         };
     }
 
+    /**
+     * Whether the balance of this account is money set aside to pay a running expense,
+     * and therefore not part of the business's net plus value.
+     *
+     * Vehicle depreciation is deliberately not an expense here: it stays in the net plus value.
+     */
+    public function isOperatingExpense(): bool
+    {
+        return match ($this) {
+            self::VehicleInsurance,
+            self::VehicleRepairReserve,
+            self::VehicleMaintenance,
+            self::VehicleFuel,
+            self::VehicleDriverSalary,
+            self::CommercialCommission,
+            self::FixedCost => true,
+            self::VehicleDepreciation,
+            self::MerchandiseSales,
+            self::CommercialCollected,
+            self::Profit,
+            self::Management => false,
+        };
+    }
+
     public function requiresVehicle(): bool
     {
         return in_array($this, [

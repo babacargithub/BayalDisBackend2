@@ -28,6 +28,8 @@ readonly class RapportService
 
         $realValue = $warehouseStockValue + $carLoadsStockValue + $totalCaissesBalance;
         $businessValue = $realValue + $totalUnpaidInvoicesAmount;
+        $grossPlusValue = $businessValue - self::FOND_DE_ROULEMENT - $totalSupplierDebtsAmount - $totalBorrowingsAmount;
+        $totalOperatingExpenseAccountsBalance = $this->accountService->computeTotalOperatingExpenseAccountsBalance();
 
         return new RapportStatisticsDTO(
             warehouseStockValue: $warehouseStockValue,
@@ -40,7 +42,9 @@ readonly class RapportService
             totalBorrowingsAmount: $totalBorrowingsAmount,
             businessValue: $businessValue,
             fondDeRoulement: self::FOND_DE_ROULEMENT,
-            netPlusValue: $businessValue - self::FOND_DE_ROULEMENT - $totalSupplierDebtsAmount - $totalBorrowingsAmount,
+            grossPlusValue: $grossPlusValue,
+            totalOperatingExpenseAccountsBalance: $totalOperatingExpenseAccountsBalance,
+            netPlusValue: $grossPlusValue - $totalOperatingExpenseAccountsBalance,
             realValue: $realValue,
             realNetValue: $realValue - self::FOND_DE_ROULEMENT,
         );

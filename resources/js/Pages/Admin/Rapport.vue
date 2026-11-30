@@ -11,6 +11,8 @@ const formatAmount = (amount) => {
     return new Intl.NumberFormat('fr-FR').format(amount) + ' F';
 };
 
+const grossPlusValueIsPositive = computed(() => props.statistics.gross_plus_value >= 0);
+
 const netPlusValueIsPositive = computed(() => props.statistics.net_plus_value >= 0);
 
 const netPlusValueColor = computed(() => netPlusValueIsPositive.value ? 'success' : 'error');
@@ -195,7 +197,20 @@ const netPlusValueIcon = computed(() => netPlusValueIsPositive.value ? 'mdi-tren
                     </v-col>
                 </v-row>
 
-                <!-- Net Plus Value vs Fond de Roulement -->
+                <!-- Gross Plus Value vs Fond de Roulement -->
+                <v-card :color="grossPlusValueIsPositive ? 'success' : 'error'" variant="tonal" class="rounded-xl" elevation="2">
+                    <v-card-text class="pa-6">
+                        <div class="text-overline text-grey-darken-1 mb-1">Plus-value brute</div>
+                        <div :class="['text-h4 font-weight-bold', grossPlusValueIsPositive ? 'text-success' : 'text-error']">
+                            {{ grossPlusValueIsPositive ? '+' : '' }}{{ formatAmount(statistics.gross_plus_value) }}
+                        </div>
+                        <div class="text-caption text-grey mt-1">
+                            Valeur business ({{ formatAmount(statistics.business_value) }}) − Fond de roulement ({{ formatAmount(statistics.fond_de_roulement) }}) − Dettes fournisseurs ({{ formatAmount(statistics.total_supplier_debts_amount) }}) − Emprunts ({{ formatAmount(statistics.total_borrowings_amount) }})
+                        </div>
+                    </v-card-text>
+                </v-card>
+
+                <!-- Net Plus Value: gross plus value without the operating expense accounts -->
                 <v-card :color="netPlusValueColor" variant="tonal" class="rounded-xl" elevation="2">
                     <v-card-text class="pa-6">
                         <div class="d-flex align-start justify-space-between flex-wrap gap-4">
@@ -205,7 +220,7 @@ const netPlusValueIcon = computed(() => netPlusValueIsPositive.value ? 'mdi-tren
                                     {{ netPlusValueIsPositive ? '+' : '' }}{{ formatAmount(statistics.net_plus_value) }}
                                 </div>
                                 <div class="text-caption text-grey mt-1">
-                                    Valeur business ({{ formatAmount(statistics.business_value) }}) − Fond de roulement ({{ formatAmount(statistics.fond_de_roulement) }}) − Dettes fournisseurs ({{ formatAmount(statistics.total_supplier_debts_amount) }}) − Emprunts ({{ formatAmount(statistics.total_borrowings_amount) }})
+                                    Plus-value brute ({{ formatAmount(statistics.gross_plus_value) }}) − Comptes de charges, hors amortissement véhicule ({{ formatAmount(statistics.total_operating_expense_accounts_balance) }})
                                 </div>
                             </div>
                             <v-icon size="56" :color="netPlusValueIsPositive ? 'success' : 'error'" class="opacity-40">

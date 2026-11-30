@@ -184,7 +184,7 @@ class AdminRapportDebtsTest extends TestCase
 
         $this->assertSame(5000, $statistics['total_unpaid_invoices_amount']);
         $this->assertEquals($expectedBusinessValue, $statistics['business_value']);
-        $this->assertEquals($expectedBusinessValue - $statistics['fond_de_roulement'], $statistics['net_plus_value']);
+        $this->assertEquals($expectedBusinessValue - $statistics['fond_de_roulement'], $statistics['gross_plus_value']);
     }
 
     public function test_rapport_unpaid_total_matches_sales_invoices_index_total_remaining(): void
@@ -335,7 +335,7 @@ class AdminRapportDebtsTest extends TestCase
         $this->assertSame(0, $statistics['total_borrowings_amount']);
     }
 
-    public function test_rapport_net_plus_value_deducts_supplier_debts_and_borrowings(): void
+    public function test_rapport_gross_plus_value_deducts_supplier_debts_and_borrowings(): void
     {
         $this->makeInvoice(5000);
         $this->makePurchaseInvoice([[2, 10000]], isPaid: false);
@@ -347,7 +347,59 @@ class AdminRapportDebtsTest extends TestCase
         $this->assertSame(40000, $statistics['total_borrowings_amount']);
         $this->assertEquals(
             $statistics['business_value'] - $statistics['fond_de_roulement'] - 20000 - 40000,
-            $statistics['net_plus_value']
+            $statistics['gross_plus_value']
         );
+    }
+
+    private function makeAccount(AccountType $accountType, int $balance): Account
+    {
+        return Account::create([
+            'name' => $accountType->label().' '.uniqid(),
+            'account_type' => $accountType->value,
+            'balance' => $balance,
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_rapport_net_plus_value_equals_gross_plus_value_without_expense_accounts(): void
+    {
+        $this->makeInvoice(5000);
+
+        $statistics = $this->rapportStatistics();
+
+        $this->assertSame(0, $statistics['total_operating_expense_accounts_balance']);
+        $this->assertSame($statistics['gross_plus_value'], $statistics['net_plus_value']);
+    }
+
+    public function test_rapport_net_plus_value_deducts_every_expense_account(): void
+    {
+        $this->makeAccount(AccountType::FixedCost, 1);
+        $this->makeAccount(AccountType::FixedCost, 20);
+        $this->makeAccount(AccountType::VehicleInsurance, 300);
+        $this->makeAccount(AccountType::VehicleRepairReserve, 4000);
+        $this->makeAccount(AccountType::VehicleMaintenance, 50000);
+        $this->makeAccount(AccountType::VehicleFuel, 600000);
+        $this->makeAccount(AccountType::VehicleDriverSalary, 7000000);
+        $this->makeAccount(AccountType::CommercialCommission, 80000000);
+
+        $statistics = $this->rapportStatistics();
+
+        $this->assertSame(87654321, $statistics['total_operating_expense_accounts_balance']);
+        $this->assertSame($statistics['gross_plus_value'] - 87654321, $statistics['net_plus_value']);
+    }
+
+    public function test_rapport_net_plus_value_keeps_depreciation_and_non_expense_accounts(): void
+    {
+        $this->makeAccount(AccountType::VehicleDepreciation, 90000);
+        $this->makeAccount(AccountType::MerchandiseSales, 80000);
+        $this->makeAccount(AccountType::CommercialCollected, 70000);
+        $this->makeAccount(AccountType::Profit, 60000);
+        $this->makeAccount(AccountType::Management, 50000);
+        $this->makeAccount(AccountType::VehicleFuel, 1500);
+
+        $statistics = $this->rapportStatistics();
+
+        $this->assertSame(1500, $statistics['total_operating_expense_accounts_balance']);
+        $this->assertSame($statistics['gross_plus_value'] - 1500, $statistics['net_plus_value']);
     }
 }

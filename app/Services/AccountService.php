@@ -445,6 +445,23 @@ class AccountService
     }
 
     /**
+     * Returns the sum of the balances held on operating expense accounts.
+     *
+     * @see AccountType::isOperatingExpense()
+     */
+    public function computeTotalOperatingExpenseAccountsBalance(): int
+    {
+        $operatingExpenseAccountTypes = array_filter(
+            AccountType::cases(),
+            fn (AccountType $accountType) => $accountType->isOperatingExpense(),
+        );
+
+        return (int) Account::query()
+            ->whereIn('account_type', array_column($operatingExpenseAccountTypes, 'value'))
+            ->sum('balance');
+    }
+
+    /**
      * Returns true when the company-wide invariant holds:
      * SUM(account.balance) == SUM(caisse.balance)
      */
