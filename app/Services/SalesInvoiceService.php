@@ -9,6 +9,7 @@ use App\Exceptions\InsufficientStockException;
 use App\Exceptions\InvoiceWriteOffException;
 use App\Exceptions\SalesInvoiceOperationException;
 use App\Jobs\RecalculateBeatRoundStrikeRateJob;
+use App\Models\CarLoad;
 use App\Models\Commercial;
 use App\Models\Customer;
 use App\Models\Payment;
@@ -161,17 +162,14 @@ readonly class SalesInvoiceService
     public function deleteSalesInvoice(SalesInvoice $salesInvoice): void
     {
         DB::transaction(function () use ($salesInvoice) {
-            $commercialForInvoice = $salesInvoice->commercial;
-            $currentCarLoad = $commercialForInvoice
-                ? $this->carLoadService->getCurrentCarLoadForTeam($commercialForInvoice->team)
-                : null;
+            $carLoadReceivingTheStock = $this->resolveCarLoadReceivingReturnedStock($salesInvoice);
 
-            foreach ($salesInvoice->items as $item) {
-                if ($currentCarLoad !== null) {
+            if ($carLoadReceivingTheStock !== null) {
+                foreach ($salesInvoice->items as $item) {
                     $this->carLoadService->increaseProductStockInCarLoad(
                         $item->product,
                         $item->quantity,
-                        $currentCarLoad
+                        $carLoadReceivingTheStock
                     );
                 }
             }
@@ -179,6 +177,23 @@ readonly class SalesInvoiceService
             $salesInvoice->items()->delete();
             $salesInvoice->delete();
         });
+    }
+
+    /**
+     * Stock of a car load invoice goes back to the car load it was sold from, or to the
+     * team's current one when that car load is already closed. Other invoices move no stock.
+     */
+    private function resolveCarLoadReceivingReturnedStock(SalesInvoice $salesInvoice): ?CarLoad
+    {
+        $invoiceCarLoad = $salesInvoice->carLoad;
+
+        if ($invoiceCarLoad === null || ! $invoiceCarLoad->status?->isTerminal()) {
+            return $invoiceCarLoad;
+        }
+
+        return $salesInvoice->commercial
+            ? $this->carLoadService->getCurrentCarLoadForTeam($salesInvoice->commercial->team)
+            : null;
     }
 
     // =========================================================================

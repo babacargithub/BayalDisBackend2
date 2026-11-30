@@ -16,6 +16,7 @@ use App\Models\Payment;
 use App\Models\SalesInvoice;
 use App\Models\Vente;
 use App\Services\PaymentCancellationService;
+use App\Services\SalesInvoiceReversalService;
 use App\Services\SalesInvoiceService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
@@ -151,22 +152,52 @@ class SalesInvoiceController extends Controller
         }
     }
 
-    public function destroy(SalesInvoice $salesInvoice)
-    {
+    public function destroy(
+        Request $request,
+        SalesInvoice $salesInvoice,
+        SalesInvoiceReversalService $salesInvoiceReversalService,
+    ) {
         try {
-            $this->salesInvoiceService->assertInvoiceCanBeDeleted($salesInvoice);
-        } catch (SalesInvoiceOperationException $e) {
-            return $this->redirectBackWithOperationError($e);
-        }
+            $reversalResult = $salesInvoiceReversalService->deleteInvoiceAndReverseItsPayments(
+                $salesInvoice,
+                $request->user()->id,
+            );
 
-        try {
-            $this->salesInvoiceService->deleteSalesInvoice($salesInvoice);
-
-            return redirect()->route('sales-invoices.index')->with('success', 'Facture supprimée avec succès.');
+            return redirect()->back()->with(
+                'success',
+                $reversalResult->buildSuccessMessage('Facture supprimée avec succès.'),
+            );
+        } catch (PaymentCancellationException|SalesInvoiceOperationException|InsufficientAccountBalanceException $e) {
+            return redirect()->back()->withErrors(['error' => $e->getMessage()]);
         } catch (Exception $e) {
             report($e);
 
-            return redirect()->route('sales-invoices.index')->withErrors(['error' => 'Échec de la suppression de la facture. Veuillez réessayer.']);
+            return redirect()->back()->withErrors(['error' => 'Échec de la suppression de la facture. Veuillez réessayer.']);
+        }
+    }
+
+    public function cancelInvoicePayments(
+        CancelPaymentRequest $request,
+        SalesInvoice $salesInvoice,
+        SalesInvoiceReversalService $salesInvoiceReversalService,
+    ) {
+        try {
+            $reversalResult = $salesInvoiceReversalService->cancelAllPaymentsOfInvoice(
+                salesInvoice: $salesInvoice,
+                cancelledByUserId: $request->user()->id,
+                cancellationReason: $request->validated()['cancellation_reason'],
+            );
+
+            return redirect()->back()->with(
+                'success',
+                $reversalResult->buildSuccessMessage('Paiement annulé, facture remise en impayée.'),
+            );
+        } catch (PaymentCancellationException|InsufficientAccountBalanceException $e) {
+            return redirect()->back()->withErrors(['error' => $e->getMessage()]);
+        } catch (Exception $e) {
+            report($e);
+
+            return redirect()->back()->withErrors(['error' => 'Échec de l\'annulation du paiement. Veuillez réessayer.']);
         }
     }
 

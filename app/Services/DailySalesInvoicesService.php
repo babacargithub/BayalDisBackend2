@@ -116,7 +116,7 @@ class DailySalesInvoicesService
         }
 
         if ($paidStatus !== null) {
-            $query->where('status', $this->resolveStatusFilter($paidStatus));
+            $query->whereIn('status', $this->resolveStatusFilter($paidStatus));
         }
 
         if ($beatCustomerIds !== null) {
@@ -142,15 +142,16 @@ class DailySalesInvoicesService
     }
 
     /**
-     * Map the user-facing paid_status string to the corresponding SalesInvoiceStatus value.
+     * Map the user-facing paid_status string to the matching SalesInvoiceStatus values.
+     *
+     * @return SalesInvoiceStatus[]
      */
-    private function resolveStatusFilter(string $paidStatus): string
+    private function resolveStatusFilter(string $paidStatus): array
     {
         return match ($paidStatus) {
-            'paid' => SalesInvoiceStatus::FullyPaid->value,
-            'partial' => SalesInvoiceStatus::PartiallyPaid->value,
-            'unpaid' => SalesInvoiceStatus::Draft->value,
-            default => SalesInvoiceStatus::Draft->value,
+            'paid' => [SalesInvoiceStatus::FullyPaid],
+            'partial' => [SalesInvoiceStatus::PartiallyPaid],
+            default => [SalesInvoiceStatus::Draft, SalesInvoiceStatus::Issued],
         };
     }
 }

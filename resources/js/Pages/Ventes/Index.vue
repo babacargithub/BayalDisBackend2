@@ -268,6 +268,41 @@ const confirmCancelPayment = () => {
         },
     })
 }
+
+// ─── Reverse invoice dialog (cancel its payments, or delete it) ───────────────
+const invoiceReversalDialog = ref(false)
+const invoiceReversalAction = ref('cancel-payments')
+const invoiceToReverse = ref(null)
+
+const invoiceReversalForm = useForm({
+    cancellation_reason: '',
+})
+
+const openInvoiceReversalDialog = (invoice, action) => {
+    invoiceToReverse.value = invoice
+    invoiceReversalAction.value = action
+    invoiceReversalForm.reset()
+    invoiceReversalForm.clearErrors()
+    invoiceReversalDialog.value = true
+}
+
+const confirmInvoiceReversal = () => {
+    const invoiceId = invoiceToReverse.value?.invoice_id
+    if (!invoiceId) return
+
+    const options = {
+        preserveScroll: true,
+        onSuccess: () => {
+            invoiceReversalDialog.value = false
+        },
+    }
+
+    if (invoiceReversalAction.value === 'delete') {
+        invoiceReversalForm.delete(route('sales-invoices.destroy', invoiceId), options)
+    } else {
+        invoiceReversalForm.post(route('sales-invoices.cancel-payments', invoiceId), options)
+    }
+}
 </script>
 
 <template>
@@ -392,7 +427,7 @@ const confirmCancelPayment = () => {
                                     </td>
                                 </tr>
 
-                                <template v-for="item in timelineItems" :key="item.row_type + '-' + (item.invoice_id ?? item.payment_id)">
+                                <template v-for="item in timelineItems" :key="item.row_type + '-' + (item.payment_id ?? item.invoice_id)">
 
                                     <!-- ── Invoice row ── -->
                                     <tr v-if="item.row_type === 'invoice'">
@@ -464,6 +499,25 @@ const confirmCancelPayment = () => {
                                                     title="Télécharger PDF"
                                                     :href="route('sales-invoices.pdf', item.invoice_id)"
                                                     target="_blank"
+                                                />
+                                                <v-btn
+                                                    v-if="item.total_payments > 0"
+                                                    icon="mdi-cancel"
+                                                    variant="text"
+                                                    color="warning"
+                                                    size="small"
+                                                    density="compact"
+                                                    title="Annuler le paiement"
+                                                    @click="openInvoiceReversalDialog(item, 'cancel-payments')"
+                                                />
+                                                <v-btn
+                                                    icon="mdi-delete"
+                                                    variant="text"
+                                                    color="error"
+                                                    size="small"
+                                                    density="compact"
+                                                    title="Supprimer la facture"
+                                                    @click="openInvoiceReversalDialog(item, 'delete')"
                                                 />
                                             </div>
                                         </td>
@@ -647,6 +701,60 @@ const confirmCancelPayment = () => {
                         @click="confirmCancelPayment"
                     >
                         Confirmer l'annulation
+                    </v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
+
+        <!-- ─── Reverse Invoice Dialog ────────────────────────────────────── -->
+        <v-dialog v-model="invoiceReversalDialog" max-width="500px">
+            <v-card>
+                <v-card-title>
+                    {{ invoiceReversalAction === 'delete' ? 'Supprimer la facture' : 'Annuler le paiement' }}
+                </v-card-title>
+                <v-card-text>
+                    <v-alert type="warning" variant="tonal" class="mb-4">
+                        <template v-if="invoiceReversalAction === 'delete'">
+                            La facture sera définitivement supprimée, ses paiements annulés et les articles
+                            remis dans le chargement du véhicule.
+                        </template>
+                        <template v-else>
+                            Tous les paiements de cette facture seront annulés, le montant retiré de la caisse
+                            et la facture remise en impayée.
+                        </template>
+                    </v-alert>
+                    <v-alert
+                        v-if="invoiceReversalForm.errors.error"
+                        type="error"
+                        variant="tonal"
+                        class="mb-4"
+                    >
+                        {{ invoiceReversalForm.errors.error }}
+                    </v-alert>
+                    <div v-if="invoiceToReverse" class="mb-4">
+                        <strong>Client :</strong> {{ invoiceToReverse.customer_name }}<br />
+                        <strong>Montant facture :</strong> {{ formatCurrency(invoiceToReverse.total_amount) }}<br />
+                        <strong>Montant payé :</strong> {{ formatCurrency(invoiceToReverse.total_payments) }}
+                    </div>
+                    <v-textarea
+                        v-if="invoiceReversalAction === 'cancel-payments'"
+                        v-model="invoiceReversalForm.cancellation_reason"
+                        label="Motif de l'annulation"
+                        rows="2"
+                        required
+                        :error-messages="invoiceReversalForm.errors.cancellation_reason"
+                    />
+                </v-card-text>
+                <v-card-actions>
+                    <v-spacer />
+                    <v-btn variant="text" @click="invoiceReversalDialog = false">Retour</v-btn>
+                    <v-btn
+                        :color="invoiceReversalAction === 'delete' ? 'error' : 'warning'"
+                        variant="text"
+                        :loading="invoiceReversalForm.processing"
+                        @click="confirmInvoiceReversal"
+                    >
+                        Confirmer
                     </v-btn>
                 </v-card-actions>
             </v-card>

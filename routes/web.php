@@ -104,6 +104,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/orders/{order}/payments', [PaymentController::class, 'index'])->name('orders.payments.index');
 
     Route::resource('sales-invoices', SalesInvoiceController::class);
+    Route::post('/sales-invoices/{salesInvoice}/cancel-payments', [SalesInvoiceController::class, 'cancelInvoicePayments'])->name('sales-invoices.cancel-payments');
     Route::get('/sales-invoices-written-off', [SalesInvoiceController::class, 'writtenOff'])->name('sales-invoices.written-off');
     Route::get('/sales-invoices/{salesInvoice}/pdf', [SalesInvoiceController::class, 'exportPdf'])->name('sales-invoices.pdf');
     Route::get('/sales-invoices-unpaid/pdf', [SalesInvoiceController::class, 'exportUnpaidPdf'])->name('sales-invoices.unpaid-pdf');
